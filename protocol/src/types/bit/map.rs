@@ -68,7 +68,12 @@ impl Map {
 
     pub fn from_raw(bits: Vec<u64>, size: usize, padded: bool) -> Map {
         Map {
-            length: (bits.len() * 64 + (size - 1)) / size,
+            // In padded storage an entry cannot straddle two words.
+            length: if padded {
+                bits.len() * (64 / size)
+            } else {
+                bits.len() * 64 / size
+            },
             bit_size: size,
             bits,
             padded,
@@ -122,5 +127,15 @@ impl Map {
 
     pub fn iter(&self) -> Iter<'_, u64> {
         self.bits.iter()
+    }
+}
+
+#[test]
+fn resize_padded_words() {
+    let map = Map::from_raw(vec![u64::MAX; 3], 5, true);
+    let wide = map.resize(6);
+    assert_eq!(wide.length, 36);
+    for i in 0..36 {
+        assert_eq!(wide.get(i), 31);
     }
 }
